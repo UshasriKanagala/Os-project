@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Producer Consumer Visualizer</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI';
+    background: #0f0f14;
+    color: #e5e7eb;
+}
+
+.container {
+    display: flex;
+    height: 100vh;
+}
+
+.left {
+    width: 28%;
+    padding: 20px;
+    background: #1a1a24;
+    border-right: 1px solid #2e2e3a;
+}
+
+.right {
+    width: 72%;
+    padding: 20px;
+}
+
+button {
+    width: 100%;
+    padding: 10px;
+    margin: 8px 0;
+    border-radius: 8px;
+    border: none;
+    background: #8b5cf6;
+    color: white;
+    font-weight: 500;
+    transition: 0.2s;
+}
+
+button:hover {
+    background: #7c3aed;
+}
+
+.queue {
+    display: flex;
+    justify-content: center;
+    margin: 20px 0;
+}
+
+.box {
+    width: 65px;
+    height: 65px;
+    margin: 8px;
+    border-radius: 10px;
+    background: #2a2a35;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    color: #cbd5f5;
+}
+
+.filled {
+    background: #8b5cf6;
+    color: white;
+}
+
+.state {
+    text-align: center;
+    margin: 10px 0;
+    font-size: 16px;
+    color: #a78bfa;
+}
+
+.log {
+    height: 220px;
+    overflow-y: auto;
+    background: #0a0a12;
+    padding: 10px;
+    border-radius: 8px;
+    color: #e5e7eb;
+    font-size: 14px;
+}
+
+canvas {
+    width: 100% !important;
+    max-width: 700px;
+    margin: auto;
+    background: #1a1a24;
+    border-radius: 10px;
+    padding: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="left">
+<h3>Controls</h3>
+<button onclick="start()">Start</button>
+<button onclick="stop()">Stop</button>
+<button onclick="reset()">Reset</button>
+
+<h3>System State</h3>
+<div id="state" class="state">Idle</div>
+
+<h3>Logs</h3>
+<div id="log" class="log"></div>
+</div>
+
+<div class="right">
+<h2 style="text-align:center;">Queue Buffer</h2>
+<div class="queue" id="queue"></div>
+
+<h2 style="text-align:center;">Queue Activity Graph</h2>
+<canvas id="chart"></canvas>
+</div>
+
+</div>
+
+<script>
+let queue = [];
+let max = 5;
+let running = false;
+
+let chart = new Chart(document.getElementById("chart"), {
+    type: 'line',
+    data: {
+        labels: [],
+        datasets: [{
+            label: "Queue Size",
+            data: [],
+            borderColor: "#ffffff", // WHITE LINE
+            backgroundColor: "rgba(255,255,255,0.1)",
+            stepped: true,
+            fill: true
+        }]
+    },
+   options: {
+    plugins: {
+        legend: {
+            labels: {
+                color: "white"
+            }
+        }
+    },
+    scales: {
+        x: {
+            ticks: {
+                color: "white"
+            },
+            grid: {
+                color: "rgba(255,255,255,0.25)" // FIXED
+            }
+        },
+        y: {
+            min: 0,
+            max: 5,
+            ticks: {
+                color: "white"
+            },
+            grid: {
+                color: "rgba(255,255,255,0.25)" // FIXED
+            }
+        }
+    }
+}
+});
+
+function updateUI() {
+    let q = document.getElementById("queue");
+    q.innerHTML = "";
+
+    for (let i = 0; i < max; i++) {
+        let box = document.createElement("div");
+        box.className = "box";
+
+        if (queue[i] !== undefined) {
+            box.classList.add("filled");
+            box.innerText = queue[i];
+        }
+
+        q.appendChild(box);
+    }
+
+    chart.data.labels.push("");
+    chart.data.datasets[0].data.push(queue.length);
+
+    if (chart.data.labels.length > 25) {
+        chart.data.labels.shift();
+        chart.data.datasets[0].data.shift();
+    }
+
+    chart.update();
+}
+
+function log(msg) {
+    document.getElementById("log").innerHTML =
+        msg + "<br>" + document.getElementById("log").innerHTML;
+}
+
+function producer() {
+    if (!running) return;
+
+    let count = Math.floor(Math.random()*3)+1;
+
+    for (let i=0;i<count;i++){
+        if(queue.length < max){
+            let item = Math.floor(Math.random()*100);
+            queue.push(item);
+            log("Produced: " + item);
+        } else {
+            log("Buffer FULL");
+        }
+    }
+
+    document.getElementById("state").innerText =
+        queue.length >= max ? "Producer Waiting (Full)" : "Producer Running";
+
+    updateUI();
+    setTimeout(producer, Math.random()*2000 + 500);
+}
+
+function consumer() {
+    if (!running) return;
+
+    let count = Math.floor(Math.random()*2)+1;
+
+    for (let i=0;i<count;i++){
+        if(queue.length > 0){
+            let item = queue.shift();
+            log("Consumed: " + item);
+        } else {
+            log("Buffer EMPTY");
+        }
+    }
+
+    document.getElementById("state").innerText =
+        queue.length === 0 ? "Consumer Waiting (Empty)" : "Consumer Running";
+
+    updateUI();
+    setTimeout(consumer, Math.random()*2500 + 800);
+}
+
+function start(){
+    running = true;
+    producer();
+    consumer();
+}
+
+function stop(){ running = false; }
+
+function reset(){
+    queue = [];
+    document.getElementById("log").innerHTML = "";
+    chart.data.labels = [];
+    chart.data.datasets[0].data = [];
+    chart.update();
+    updateUI();
+}
+</script>
+
+</body>
+</html>
